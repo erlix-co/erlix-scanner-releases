@@ -19,6 +19,8 @@ test("installation and privacy notice distinguish encrypted backups from exports
   assert.match(html,/1\.1\.4/);
   assert.match(html,/ZIP/);
   assert.match(html,/ללא הצפנה נפרדת/);
+  assert.match(html,/מסמכים חדשים ומסמכים המשוחזרים מגיבוי מוצפנים במכשיר/);
+  assert.match(html,/ללא המרה אוטומטית/);
 });
 for (const [name,data,expected] of [
   ["valid",manifest,good],
