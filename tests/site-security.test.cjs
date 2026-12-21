@@ -13,6 +13,13 @@ test("strict CSP does not allow inline scripts or styles",()=>{
   assert.doesNotMatch(html,/unsafe-inline|unsafe-eval|<style\b|\sstyle=|<script(?![^>]*src=)/i);
   assert.match(html,/name="referrer" content="no-referrer"/);
 });
+test("installation and privacy notice distinguish encrypted backups from exports",()=>{
+  assert.match(html,/Google Play Protect/);
+  assert.match(html,/SHA-256/);
+  assert.match(html,/1\.1\.4/);
+  assert.match(html,/ZIP/);
+  assert.match(html,/ללא הצפנה נפרדת/);
+});
 for (const [name,data,expected] of [
   ["valid",manifest,good],
   ["unexpected URL",{...manifest,assets:[{...manifest.assets[0],browser_download_url:"https://example.invalid/evil.apk"}]},fallback],
