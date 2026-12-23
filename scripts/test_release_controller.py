@@ -27,16 +27,18 @@ class ReleaseSafetyTests(unittest.TestCase):
         request_matches(R,c)
         with self.assertRaises(ValueError): request_matches(R,dict(c,artifact_id=99))
     def test_package_identity(self):
-        b = "package: name='net.erlix.scanner' versionCode='7' versionName='1.1.5'"
+        b = ("package: name='net.erlix.scanner' versionCode='7' versionName='1.1.5'\n"
+             "sdkVersion:'28'")
         validate_badging(b,R)
-        for x in (b.replace("net.erlix.scanner","other"),b.replace("versionCode='7'","versionCode='6'"),b+"\napplication-debuggable"):
+        for x in (b.replace("net.erlix.scanner","other"),b.replace("versionCode='7'","versionCode='6'"),
+                  b.replace("sdkVersion:'28'", "sdkVersion:'27'"), b+"\napplication-debuggable"):
             with self.assertRaises(ValueError): validate_badging(x,R)
     def test_signing_identity(self):
-        def cert(s): return ("Verified using v2 scheme (APK Signature Scheme v2): true\n"
+        def cert(s): return ("Verified using v2 scheme (APK Signature Scheme v2): false\n"
           "Verified using v3 scheme (APK Signature Scheme v3): true\nSigner #1 certificate SHA-256 digest: "+s+"\n")
         validate_signer(cert(SIGNER))
         validate_signer(cert("f"*64),test=True)
-        for x,test in ((cert("f"*64),False),(cert(SIGNER),True),(cert(SIGNER).replace("true","false"),False)):
+        for x,test in ((cert("f"*64),False),(cert(SIGNER),True),(cert(SIGNER).replace("v3 scheme (APK Signature Scheme v3): true","v3 scheme (APK Signature Scheme v3): false"),False)):
             with self.assertRaises(ValueError): validate_signer(x,test)
     def test_packaging_and_verify_uploaded_digests(self):
         with tempfile.TemporaryDirectory() as d:

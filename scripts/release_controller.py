@@ -60,15 +60,19 @@ def validate_badging(text, r):
     package = [line for line in lines if line.startswith("package: ")]
     require(len(package) == 1, "Missing package")
     fields = dict(re.findall(r"(\w+)='([^']*)'", package[0]))
+    min_sdks = [line.removeprefix("sdkVersion:'").removesuffix("'")
+                for line in lines if re.fullmatch(r"sdkVersion:'[0-9]+'", line)]
     require(fields.get("name") == "net.erlix.scanner" and fields.get("versionName") == r["version"]
             and fields.get("versionCode") == str(r["versionCode"])
+            and len(min_sdks) == 1 and int(min_sdks[0]) >= 28
             and not any(l.startswith("application-debuggable") for l in lines), "Unexpected APK manifest")
 
 
 def validate_signer(text, test=False):
     certs = re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: ([a-fA-F0-9]{64})$", text, re.M)
-    require(len(certs) == 1 and re.search(r"^Verified using v2 scheme.*: true$", text, re.M)
-            and re.search(r"^Verified using v3 scheme.*: true$", text, re.M)
+    # The scanner's manifest is pinned to minSdk 28. apksigner therefore emits
+    # the stronger v3 block and may omit v2, which only protects pre-28 devices.
+    require(len(certs) == 1 and re.search(r"^Verified using v3 scheme.*: true$", text, re.M)
             and (certs[0].lower() != SIGNER if test else certs[0].lower() == SIGNER), "Unexpected APK signer")
 
 
