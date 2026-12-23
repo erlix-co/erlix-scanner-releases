@@ -1,1 +1,1 @@
-{"mode":"disabled"}
+{"mode":"test","commit":"e4a8f65b40fd811aede9ff3d8feaeb509ab937ee","run_id":51147358402,"artifact_id":17583568908,"artifact_sha256":"e6848e82df712ff9b6970b9e22039855b63e0d40bb5564af3a19dbb464dc3b11","version":"1.1.4","versionCode":6,"changes":"Commissioning test: disposable signing only; no public release."}
