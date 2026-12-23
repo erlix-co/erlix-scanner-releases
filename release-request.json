@@ -1,9 +1,9 @@
 {
   "mode": "publish",
-  "commit": "5af3eebcbdaa3d4b4fdec2f235671b221316a564",
-  "run_id": 51431318768,
-  "artifact_id": 17703559130,
-  "artifact_sha256": "b6300bea0ac47703c4f8c8548388c4a7bfecdc088f3d23b85810ce9bcfbf76fa",
+  "commit": "51df496f3caf10cb33164eba8c013441b638b191",
+  "run_id": 51440873895,
+  "artifact_id": 17709131001,
+  "artifact_sha256": "83b41ca3b85bb32997ea7562262a922a81fbf33be5e1e64a09b750d3cf2d9632",
   "version": "1.1.7",
   "versionCode": 9,
   "changes": "Version 1.1.7: DocQuadNet document boundary detection, single and multiple capture without intermediate taps, persistent manual/automatic preference, and manual capture without detected edges."
