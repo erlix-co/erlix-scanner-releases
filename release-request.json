@@ -1,10 +1,10 @@
 {
   "mode": "publish",
-  "commit": "3d8b6c3e78f9b5b9bd12445536d07b7e2c4845e7",
-  "run_id": 51366278676,
-  "artifact_id": 17679020580,
-  "artifact_sha256": "6cccbca674d2adaa10a99e9d39399d8838e8716a877a81021c03a29bdba4b385",
-  "version": "1.1.6",
-  "versionCode": 8,
-  "changes": "Erlix Scanner version 1.1.6."
+  "commit": "5af3eebcbdaa3d4b4fdec2f235671b221316a564",
+  "run_id": 51431318768,
+  "artifact_id": 17703559130,
+  "artifact_sha256": "b6300bea0ac47703c4f8c8548388c4a7bfecdc088f3d23b85810ce9bcfbf76fa",
+  "version": "1.1.7",
+  "versionCode": 9,
+  "changes": "Version 1.1.7: DocQuadNet document boundary detection, single and multiple capture without intermediate taps, persistent manual/automatic preference, and manual capture without detected edges."
 }
