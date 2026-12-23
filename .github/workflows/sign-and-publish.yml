@@ -1,0 +1,140 @@
+name: Controlled Scanner signing and distribution
+on:
+  push:
+    branches: [main]
+    paths: [release-request.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: scanner-distribution
+  cancel-in-progress: false
+
+jobs:
+  request:
+    if: github.repository == 'erlix-co/erlix-scanner-releases' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.request.outputs.mode }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python -m unittest discover -s scripts -p 'test_*.py'
+      - id: request
+        run: |
+          set -eu
+          mode="$(PYTHONPATH=scripts python -c 'from pathlib import Path; from release_controller import load_request; print(load_request(Path("release-request.json"))["mode"])')"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+  sign:
+    needs: request
+    if: needs.request.outputs.mode == 'test' || needs.request.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Configure this environment with selected deployment branch main ONLY.
+    # Secrets are never supplied to PR workflows or the private build repo.
+    environment: scanner-release-signing
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - run: sdkmanager 'build-tools;35.0.0'
+      - name: Obtain verified unsigned APK from exact successful private main CI
+        env:
+          GH_TOKEN: ${{ secrets.SCANNER_SOURCE_READ_TOKEN }}
+        run: |
+          set -eu
+          umask 077
+          test -n "$GH_TOKEN"
+          python scripts/release_controller.py prepare --work "$RUNNER_TEMP/scanner"
+      - name: Align and verify unsigned manifest
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/scanner"
+          unzip -p "$work/candidate/unsigned-release-candidate.zip" app-release-unsigned.apk > "$work/unsigned.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -P 16 4 "$work/unsigned.apk" "$work/aligned.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$work/aligned.apk"
+          python scripts/release_controller.py check-unsigned --work "$work" --sdk "$ANDROID_HOME"
+      - name: Disposable key test (no production secrets)
+        if: needs.request.outputs.mode == 'test'
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/scanner"
+          key="$work/disposable.p12"
+          trap 'rm -f "$key" "$work/signed.apk"' EXIT
+          export SCANNER_DISPOSABLE_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$SCANNER_DISPOSABLE_PASSWORD"
+          keytool -genkeypair -alias erlix-scanner -keystore "$key" -storetype PKCS12 -storepass:env SCANNER_DISPOSABLE_PASSWORD -keyalg RSA -keysize 2048 -validity 1 -dname CN=Disposable-Test
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias erlix-scanner --ks-pass env:SCANNER_DISPOSABLE_PASSWORD --key-pass env:SCANNER_DISPOSABLE_PASSWORD --v2-signing-enabled true --v3-signing-enabled true --out "$work/signed.apk" "$work/aligned.apk"
+          python scripts/release_controller.py check-apk --work "$work" --sdk "$ANDROID_HOME"
+      - name: Check release version before accessing production key
+        if: needs.request.outputs.mode == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh api repos/erlix-co/erlix-scanner-releases/branches/main --jq .commit.sha)" = "$GITHUB_SHA"
+          python scripts/release_controller.py check-previous --work "$RUNNER_TEMP/scanner"
+      - name: Sign approved release with original key and package
+        if: needs.request.outputs.mode == 'publish'
+        env:
+          SCANNER_SIGNING_P12_B64: ${{ secrets.SCANNER_SIGNING_P12_B64 }}
+          SCANNER_SIGNING_PASSWORD: ${{ secrets.SCANNER_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/scanner"
+          key="$work/production.p12"
+          trap 'rm -f "$key" "$work/signed.apk"' EXIT
+          test -n "$SCANNER_SIGNING_P12_B64" && test -n "$SCANNER_SIGNING_PASSWORD"
+          printf '%s' "$SCANNER_SIGNING_P12_B64" | base64 --decode > "$key"
+          unset SCANNER_SIGNING_P12_B64
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias erlix-scanner --ks-pass env:SCANNER_SIGNING_PASSWORD --key-pass env:SCANNER_SIGNING_PASSWORD --v2-signing-enabled true --v3-signing-enabled true --out "$work/signed.apk" "$work/aligned.apk"
+          unset SCANNER_SIGNING_PASSWORD
+          rm -f "$key"
+          python scripts/release_controller.py package --work "$work" --sdk "$ANDROID_HOME"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: needs.request.outputs.mode == 'publish'
+        with:
+          name: verified-signed-release
+          path: ${{ runner.temp }}/scanner/release/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Clean signing workspace
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/scanner"
+
+  publish:
+    needs: [request, sign]
+    if: needs.request.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-signed-release
+          path: ${{ runner.temp }}/scanner-release
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - run: sdkmanager 'build-tools;35.0.0'
+      - name: Independently verify signed APK before distribution
+        run: python scripts/release_controller.py verify-package --work "$RUNNER_TEMP/scanner-release" --sdk "$ANDROID_HOME"
+      - name: Verify draft assets and publish immutable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/release_controller.py publish --work "$RUNNER_TEMP/scanner-release" --distribution-sha "$GITHUB_SHA"
