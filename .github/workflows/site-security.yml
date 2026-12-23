@@ -14,3 +14,5 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test tests/site-security.test.cjs
+      - run: python -m unittest discover -s scripts -p 'test_*.py'
+      - run: PYTHONPATH=scripts python -c 'from pathlib import Path; from release_controller import load_request; load_request(Path("release-request.json"))'
