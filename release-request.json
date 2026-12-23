@@ -1,1 +1,10 @@
-{"mode":"publish","commit":"adb68d5c8e1e692ebd88e3326840a827d69b7c06","run_id":51355923961,"artifact_id":17672722468,"artifact_sha256":"36d3c7a256f3819fe6742c18bd4d8bc99c143b28a19f9de12f121be4aa0aa79f","version":"1.1.5","versionCode":7,"changes":"Version 1.1.5: verified encrypted-backup handling and hardened automated release signing."}
+{
+  "mode": "publish",
+  "commit": "3d8b6c3e78f9b5b9bd12445536d07b7e2c4845e7",
+  "run_id": 51366278676,
+  "artifact_id": 17679020580,
+  "artifact_sha256": "6cccbca674d2adaa10a99e9d39399d8838e8716a877a81021c03a29bdba4b385",
+  "version": "1.1.6",
+  "versionCode": 8,
+  "changes": "Erlix Scanner version 1.1.6."
+}
